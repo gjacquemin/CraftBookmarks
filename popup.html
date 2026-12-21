@@ -1,0 +1,10 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Craft Bookmarks</title><link rel="stylesheet" href="style.css">
+<body class="popup">
+<header><img src="32.png"><strong>Craft Bookmarks</strong><button class="light" id="sync" title="Actualiser" aria-label="Actualiser">↻</button><button class="light" id="options" title="Réglages" aria-label="Réglages">⚙</button></header>
+<div id="home" hidden><h2>Retrouvez vos liens ici</h2><p>Choisissez les documents Craft à consulter depuis Chrome.</p><button id="connect">Connecter Craft</button></div>
+<main hidden><input autofocus type="search" placeholder="Rechercher un lien, un site, un document…" aria-label="Rechercher">
+<nav><button class="light selected" id="recent">Récents</button><button class="light" id="groups">Par document</button><small id="count"></small></nav>
+<div id="results"></div>
+<footer><span id="time"></span><span><kbd>craft</kbd> + <kbd>Tab</kbd></span></footer></main>
+<div id="error" role="status"></div>
+<script type="module" src="popup.js"></script></body></html>

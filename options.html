@@ -1,0 +1,19 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Craft Bookmarks • Réglages</title>
+<link rel="stylesheet" href="style.css">
+<body class="settings"><main>
+<header><img src="32.png"><strong>Craft Bookmarks</strong><small>Réglages</small></header>
+<h1>Vos liens Craft dans Chrome</h1>
+<p>Dans Craft, ouvrez <b>Connexions → API</b> et choisissez les documents à partager. Copiez l’URL de l’API ci-dessous. <a href="https://support.craft.do/en/integrate/api/setup-guides" target="_blank">Guide Craft ↗</a></p>
+<section><label>URL de connexion<input id="base" type="url" spellcheck="false" autocapitalize="off" placeholder="https://connect.craft.do/link/…/api/v1" autocomplete="off"></label>
+<label for="key">Clé API <small>si demandée par Craft</small></label><div class="secret"><input type="password" id="key" autocomplete="off" placeholder="Facultatif"><button type="button" class="light" id="show" aria-controls="key" aria-pressed="false">Afficher</button></div>
+<button id="load">Charger les documents</button>
+<p>Les identifiants sont enregistrés dans le profil Chrome local, sans chiffrement supplémentaire. Seules des lectures sont effectuées sur Craft.</p></section>
+<section id="choices" hidden><h2>Documents</h2>
+<label><input type="checkbox" id="all"> Tous les documents accessibles, y compris les futurs</label>
+<div id="items"></div>
+<hr><label><input type="checkbox" id="native"> Créer le dossier « Craft » dans la barre des favoris</label>
+<p>Les favoris créés par l’extension suivent votre sélection et les suppressions dans Craft. Chrome peut les synchroniser avec vos autres appareils. Désactiver cette option laisse la dernière copie en place.</p>
+<button id="save">Enregistrer et synchroniser</button></section>
+<div id="status" role="status"></div>
+<footer><span>Actualisation toutes les 5 minutes</span><button class="light" id="reset">Déconnecter</button></footer>
+</main><script type="module" src="options.js"></script></body></html>

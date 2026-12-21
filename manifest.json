@@ -1,0 +1,10 @@
+{
+ "manifest_version":3,"name":"Craft Bookmarks","version":"1.0.1","minimum_chrome_version":"120",
+ "description":"Retrouvez les liens de vos documents Craft depuis Chrome. Tapez craft puis Tab pour rechercher.",
+ "icons":{"16":"16.png","32":"32.png","48":"48.png","128":"128.png"},
+ "permissions":["storage","alarms","favicon"],"optional_permissions":["bookmarks"],
+ "host_permissions":["https://connect.craft.do/*"],
+ "action":{"default_popup":"popup.html","default_title":"Craft Bookmarks"},
+ "background":{"service_worker":"worker.js","type":"module"},
+ "omnibox":{"keyword":"craft"},"options_page":"options.html"
+}

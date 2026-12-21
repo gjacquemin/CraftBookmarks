@@ -1,0 +1,79 @@
+export function credentials({base,key=''}){
+ const raw=base.replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').trim()
+   .replace(/^["'`<“«]|["'`>”»]$/g,'').trim()
+   .replace(/^connect\.craft\.do\//i,'https://connect.craft.do/')
+ let url
+ try{url=new URL(raw)}catch{throw Error('Adresse illisible. Copiez l’URL depuis les réglages API de Craft.')}
+ if(url.origin!=='https://connect.craft.do'||url.username||url.password)
+   throw Error('L’adresse doit utiliser le domaine https://connect.craft.do.')
+ if(url.search)throw Error('Retirez les paramètres après le point d’interrogation. La clé API se saisit séparément.')
+ const path=url.pathname.replace(/\/+$/,'')
+ if(!path.endsWith('/api/v1'))throw Error('La fin de l’adresse doit être /api/v1.')
+ if(!/^\/links?\/[^/]+\/api\/v1$/.test(path)||/%20/i.test(path))
+   throw Error('Chemin non reconnu. Formats acceptés : /link/…/api/v1 et /links/…/api/v1.')
+ return {base:url.origin+path,key:key.trim().replace(/^Bearer\s+/i,'')}
+}
+export async function get(c,path){
+ let r
+ try{
+  r=await fetch(c.base+path,{headers:{Accept:'application/json',...(c.key?{Authorization:'Bearer '+c.key}:{})},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(22000)})
+ }catch{throw Error('Craft est inaccessible. Vérifiez la connexion et l’URL.')}
+ if(!r.ok)throw Error(({401:'Clé API absente ou incorrecte.',403:'Accès refusé par Craft.',404:'Connexion ou document introuvable.',429:'Limite Craft atteinte. Réessayez dans quelques minutes.'})[r.status]||'Erreur Craft '+r.status)
+ try{return await r.json()}catch{throw Error('Réponse Craft illisible.')}
+}
+function plain(t){return String(t||'').replace(/<[^>]+>/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/^\s*#+\s*|\*\*/g,'').trim()}
+export async function list(c){
+ const data=await get(c,'/documents?fetchMetadata=true')
+ if(!Array.isArray(data.items)||data.nextCursor)throw Error('Liste de documents incomplète.')
+ return data.items.filter(d=>d.location!=='trash'&&!d.isTrashed).map(d=>{
+  const id=d.id||d.documentId||d.rootBlockId,m=d.metadata||d
+  if(!id)throw Error('Identifiant de document manquant.')
+  let source=''
+  try{
+   const p=new URL(m.clickableLink||d.clickableLink).searchParams,s=p.get('spaceId')
+   if(s)source='https://docs.craft.do/editor/d/'+encodeURIComponent(s)+'/'+encodeURIComponent(p.get('documentId')||id)
+  }catch{}
+  const folder=d.folderPath||d.path
+  const dirs=(Array.isArray(folder)?folder:typeof folder==='string'?folder.split('/'):[]).map(x=>typeof x==='string'?x:x.name).filter(Boolean)
+  const title=plain(d.title?.markdown||d.title||d.name)||'Sans titre'
+  if(dirs.at(-1)===title)dirs.pop()
+  return {id,title,dirs,source,modified:m.lastModifiedAt||d.lastModifiedAt}
+ })
+}
+export function extract(root,doc){
+ if(!root?.type&&!Array.isArray(root?.content)&&!Array.isArray(root))throw Error('Structure de document inconnue.')
+ const out=new Map()
+ function walk(b,path,date){
+  if(Array.isArray(b)){for(const child of b)walk(child,path,date);return}
+  if(!b||typeof b!=='object'||['code','image','video','file','drawing'].includes(b.type))return
+  date=Date.parse(b.metadata?.createdAt||b.createdAt)||date
+  const md=typeof b.markdown==='string'?b.markdown:''
+  if(b!==root&&b.type==='page')path=[...path,plain(md||b.title?.markdown)||'Page']
+  function add(raw,label){
+   try{
+    const u=new URL(raw.replace(/&amp;/g,'&').replace(/\\([()])/g,'$1'))
+    if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.hostname==='connect.craft.do')return
+    const url=u.href,k=JSON.stringify([path,url]),title=plain(label)
+    if(!out.has(k)||(!out.get(k).named&&title))out.set(k,{url,title:title||u.hostname+ (u.pathname==='/'?'':u.pathname),named:!!title,path,date,doc:doc.id,source:doc.source})
+   }catch{}
+  }
+  if(b.type==='richUrl'&&b.url)add(b.url,b.title)
+  else {
+   const rest=md.replace(/(!?)\[([^\]\n]*)\]\(<?(https?:\/\/(?:[^\s()<>]|\\[()]|\([^()\s]*\))+)>?(?:\s+"[^"]*")?\)/gi,(_,img,t,u)=>{if(!img)add(u,t);return ' '})
+   for(let [v] of rest.matchAll(/https?:\/\/[^\s<>"\x60\[\]|]+/gi)){
+    v=v.replace(/[.,;:!?»’*]+$/g,'')
+    while(v.endsWith(')')&&v.split(')').length>v.split('(').length)v=v.slice(0,-1)
+    add(v)
+   }
+  }
+  walk(b.content,path,date);walk(b.children,path,date);walk(b.rows,path,date);walk(b.cells,path,date)
+ }
+ walk(root,[...doc.dirs,doc.title],0)
+ return [...out.values()]
+}
+export const fold=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'')
+export function search(rows,q){
+ const words=fold(q.trim()).split(/\s+/)
+ return rows.filter(r=>{const s=fold([r.title,r.url,...r.path].join(' '));return words.every(w=>s.includes(w))})
+}
+export function unique(rows){const seen=new Set();return rows.filter(r=>!seen.has(r.url)&&seen.add(r.url))}
