@@ -97,3 +97,42 @@ test('une réponse incomplète ne peut pas vider les favoris',async()=>{
  assert.throws(()=>extract({type:'page',content:[],hasMore:true},doc))
  assert.deepEqual(extract({type:'page',content:[]},doc),[])
 })
+test('étoiles locales, doublons, renommage et désélection',async()=>{
+ const b=browser()
+ const docs=[{id:'a',dirs:['Travail'],title:'A'}]
+ const rows=[{...row,doc:'a'},{...row,doc:'a'}]
+ const run=stars=>b.sync(documentRows(rows,docs,stars))
+ const paths=()=>[...b.records.values()].filter(x=>x.url).map(x=>{
+  const names=[]
+  for(let n=b.records.get(x.parentId);n?.parentId!=='0';n=b.records.get(n.parentId))names.unshift(n.title)
+  return names.join('/')
+ }).sort()
+ await run([])
+ await run(['a'])
+ assert.deepEqual(paths(),['Craft/Travail/A','Craft/⭐ Favoris/A'])
+ b.writes.length=0
+ await run(['a'])
+ assert.deepEqual(b.writes,[])
+ docs[0].title='B'
+ await run(['a'])
+ assert.deepEqual(paths(),['Craft/Travail/B','Craft/⭐ Favoris/B'])
+ await run([])
+ assert.deepEqual(paths(),['Craft/Travail/B'])
+ docs[0].starred=true
+ await run([])
+ assert.equal(paths().length,2)
+ await b.sync(documentRows([],[],['a']))
+ assert.deepEqual(paths(),[])
+})
+test('documents favoris homonymes, un dossier par document',()=>{
+ const docs=['a','b'].map(id=>({id,dirs:[id],title:'Projet',starred:true}))
+ const paths=documentRows(docs.map(d=>({...row,doc:d.id})),docs).map(r=>r.path)
+ assert.deepEqual(paths,[['⭐ Favoris','Projet'],['⭐ Favoris','Projet (2)'],['a','Projet'],['b','Projet']])
+})
+test('import groupé, liens connus seulement et indicateurs explicites',async()=>{
+ const {matchLinks,starFlag}=await import('../favorites.js')
+ const docs=[{id:'a'},{id:'b',source:'https://docs.craft.do/editor/d/space/actual'}]
+ assert.deepEqual([...matchLinks('craftdocs://open?spaceId=space&documentId=a\n[Second](https://docs.craft.do/editor/d/space/actual)\nhttps://docs.craft.do/editor/d/space/missing',docs)],['a','b'])
+ assert(!starFlag({isStarred:false}))
+ assert(starFlag({metadata:{isStarred:true}}))
+})

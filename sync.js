@@ -75,7 +75,7 @@ export async function mirror(rows, api = chrome.bookmarks, db = chrome.storage.l
       const key = JSON.stringify([parentId,title])
       if (!paths.has(key)) {
         const existing = folders.find(n => n.parentId === parentId && n.title === title)
-        const folder = existing || await api.create({parentId,title})
+        const folder = existing || await api.create({parentId,title,...(parentId===root.id && title==='⭐ Favoris'?{index:0}:{})})
         used.add(folder.id)
         paths.set(key,folder.id)
       }
@@ -123,7 +123,7 @@ export function exportHTML(backup) {
 
 
 // Resolve title collisions without merging distinct documents.
-export function documentRows(rows,docs) {
+export function documentRows(rows,docs,stars=[]) {
   const paths = new Map(), taken = new Set()
   const ordered = [...docs].sort((a,b) => a.id.localeCompare(b.id))
   for (const d of ordered) {
@@ -133,5 +133,22 @@ export function documentRows(rows,docs) {
     taken.add(JSON.stringify(path))
     paths.set(d.id,path)
   }
-  return rows.map(r => ({...r,path:paths.get(r.doc)}))
+  const selected = new Set(stars)
+  const shortcuts = new Map()
+  const reserved = new Set([...paths.values()].map(path=>path[0]))
+  let group = '⭐ Favoris', suffix = 1
+  while(reserved.has(group)) group = '⭐ Favoris (' + (++suffix) + ')'
+  const names = new Set()
+  for(const d of ordered){
+    if(!d.starred && !selected.has(d.id))continue
+    let name=d.title, i=1
+    while(names.has(name)) name=d.title+' ('+(++i)+')'
+    names.add(name)
+    shortcuts.set(d.id,[group,name])
+  }
+  const copies=[]
+  for(const r of rows){
+    if(shortcuts.has(r.doc)) copies.push({...r,path:shortcuts.get(r.doc)})
+  }
+  return [...copies,...rows.map(r => ({...r,path:paths.get(r.doc)}))]
 }

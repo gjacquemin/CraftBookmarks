@@ -2,7 +2,7 @@
 
 Craft Bookmarks permet de retrouver les liens de ses documents Craft depuis la barre d’adresse de Chrome et de les synchroniser avec ses favoris.
 
-**Version 1.1.2** · Chrome 120 ou plus récent · Manifest V3 · Interface en français
+**Version 1.2.0** · Chrome 120 ou plus récent · Manifest V3 · Interface en français
 
 ## Rechercher un lien
 
@@ -45,6 +45,12 @@ https://connect.craft.do/links/<identifiant>/api/v1
 ## Synchronisation
 
 L’extension vérifie les modifications toutes les cinq minutes environ lorsque Chrome est ouvert. Cliquez sur **↻** pour forcer une relecture. En cas d’erreur réseau, les derniers liens enregistrés restent consultables.
+
+### ⭐ Favoris
+
+Dans les réglages, cliquez sur ☆ devant un document ou collez plusieurs liens internes Craft dans « Importer plusieurs favoris ». Activez la synchronisation des favoris Chrome et cliquez sur **Enregistrer et synchroniser**. Un document étoilé avec des liens apparaît aussi dans **Craft → ⭐ Favoris → Nom du document**. Retirer son étoile locale conserve son dossier d’origine. Un document décoché est exclu des deux emplacements.
+
+L’API publique ne documente pas la liste des étoiles de la barre latérale Craft. La sélection locale reste donc indépendante de Craft. Si une réponse contient un indicateur de favori reconnu, l’extension le prend aussi en compte. Les liens collés servent seulement à identifier les documents de la connexion. Les changements de contenu et les suppressions se répercutent dans les deux emplacements.
 
 ### Corbeille
 

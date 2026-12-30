@@ -10,6 +10,11 @@
 <p>Les identifiants sont enregistrés dans le profil Chrome local, sans chiffrement supplémentaire. Seules des lectures sont effectuées sur Craft.</p></section>
 <section id="choices" hidden><h2>Documents</h2>
 <label><input type="checkbox" id="all"> Tous les documents accessibles, y compris les futurs</label>
+<p>Cliquez sur une étoile pour retrouver aussi les liens du document dans <b>Craft → ⭐ Favoris</b>. Les étoiles ajoutées ici restent locales. Craft ne fournit pas systématiquement ses étoiles via l’API.</p>
+<details><summary>Importer plusieurs favoris par leurs liens Craft</summary>
+<p>Collez les liens internes des documents favoris, au format craftdocs://open ou https://docs.craft.do/editor/d/. Seuls les documents reconnus seront cochés et étoilés.</p>
+<textarea id="links" rows="3" placeholder="Liens internes de documents Craft" aria-label="Liens à importer"></textarea>
+<button type="button" class="light" id="importStars">Ajouter aux favoris</button><p id="result" role="status"></p></details>
 <div id="items"></div>
 <hr><label><input type="checkbox" id="native"> Synchroniser le dossier « Craft » de la barre des favoris</label>
 <p>Chaque document regroupe ses liens et ceux de ses sous-pages, sous ses dossiers Craft. Si les dossiers manquent, vérifiez que la connexion API donne accès à l’arborescence.</p>

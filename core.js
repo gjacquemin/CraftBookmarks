@@ -1,3 +1,4 @@
+import {starFlag} from './favorites.js'
 export function credentials({base,key=''}){
  const raw=base.replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').trim()
    .replace(/^["'`<“«]|["'`>”»]$/g,'').trim()
@@ -122,7 +123,7 @@ export async function list(c, ids=null, trashed=new Set()){
   const dirs=(Array.isArray(folder)?folder:typeof folder==='string'?folder.split('/'):[]).map(x=>typeof x==='string'?x:x.name).filter(Boolean)
   const title=plain(d.title?.markdown||d.title||d.name)||'Sans titre'
   if(!d.folderPath&&dirs.at(-1)===title)dirs.pop()
-  return {id,title,dirs,source,folderId:d.folderId||d.folder?.id||m.folderId,modified:m.lastModifiedAt||d.lastModifiedAt}
+  return {id,title,dirs,source,starred:starFlag(d),folderId:d.folderId||d.folder?.id||m.folderId,modified:m.lastModifiedAt||d.lastModifiedAt}
  })
  const wanted = docs.filter(d=>ids===null||ids.includes(d.id))
  if(!tree){

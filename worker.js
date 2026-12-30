@@ -14,7 +14,7 @@ async function handle(msg){
   if(msg.type==='reset'){await db.remove(['config','rows','docs','time','problem','owned','initialBackup','lastBackup']);await chrome.action.setBadgeText({text:''});return {}}
   if(msg.type==='list')return {docs:await list(credentials(msg))}
   const {config,docs:old=[],rows:before=[]}=await db.get(['config','docs','rows'])
-  const c=msg.type==='save'?{...credentials(msg),ids:msg.ids,native:msg.native}:config
+  const c=msg.type==='save'?{...credentials(msg),ids:msg.ids,native:msg.native,stars:msg.stars||[]}:config
   if(!c)return {}
   const trashed=new Set()
   const docs=await list(c,c.ids,trashed),rows=[]
@@ -49,7 +49,7 @@ async function handle(msg){
    if(msg.type!=='save' && old.some(d=>d.indexed&&d.dirs?.length) &&
       !selected.some(d=>d.dirs.length) && docs.foldersUnavailable)
     throw Error('Accès aux dossiers perdu. Vérifiez la connexion Craft avant de valider la sélection.')
-   await mirror(documentRows(rows,selected))
+   await mirror(documentRows(rows,selected,c.stars))
    await db.remove('owned')
   }
   await db.set({config:c,docs,rows,time:Date.now(),problem:''})
