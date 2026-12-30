@@ -80,6 +80,7 @@ test('lecture récursive des dossiers Craft et connexion restreinte',async t=>{
  let status=200
  t.mock.method(globalThis,'fetch',async raw=>{
   const u=new URL(raw)
+  if(u.searchParams.get('location')==='trash')return Response.json({items:[]})
   if(u.pathname.endsWith('/folders'))return Response.json({items:[{id:'p',name:'Projets',folders:[{id:'r',name:'Robots',folders:[]}]}]},{status})
   return Response.json({items:u.searchParams.get('folderId')==='r'?docs.slice(1):docs})
  })

@@ -33,20 +33,21 @@ test('401 sans nouvelle tentative',async t=>{
   await assert.rejects(list(c),e=>e.status===401)
   assert.equal(paths.length,1)
 })
-test('Retry-After respecté et pas de demande inutile de dossiers',async t=>{
-  const {paths,delays}=mock(t,[new Response(null,{status:429,headers:{'Retry-After':'8'}}),Response.json({items:[{id:'a',title:'Test',folderPath:['Archives']}]})])
+test('Retry-After respecté et vérification de la corbeille',async t=>{
+  const {paths,delays}=mock(t,[new Response(null,{status:429,headers:{'Retry-After':'8'}}),Response.json({items:[{id:'a',title:'Test',folderPath:['Archives']}]}),Response.json({items:[]}),Response.json({items:[]})])
   const docs=await list(c)
   assert.deepEqual(docs[0].dirs,['Archives'])
   assert.deepEqual(delays,[8000])
-  assert.equal(paths.length,2)
+  assert.equal(paths.length,4)
 })
 test('panne réseau puis lecture réussie',async t=>{
-  mock(t,[new TypeError('network'),Response.json({items:[]})])
+  mock(t,[new TypeError('network'),Response.json({items:[]}),new Response(null,{status:404})])
   assert.deepEqual(await list(c),[])
 })
 test('échec en cours de synchronisation, index et favoris inchangés',async t=>{
   const {paths}=mock(t,[
     Response.json({items:[{id:'a',title:'Premier',folderPath:['X']},{id:'b',title:'Second',folderPath:['X']}]}),
+    Response.json({items:[]}),Response.json({items:[]}),
     Response.json({type:'page',content:[]}),bad(),bad(),bad()
   ])
   const state={config:{...c,ids:null,native:true},rows:[{url:'https://example.org/'}],time:123}
@@ -66,5 +67,5 @@ test('échec en cours de synchronisation, index et favoris inchangés',async t=>
   assert.equal(accessed,false)
   assert.equal(state.time,123)
   assert.equal(state.rows[0].url,'https://example.org/')
-  assert.equal(paths.length,5)
+  assert.equal(paths.length,7)
 })

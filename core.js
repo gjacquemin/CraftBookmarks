@@ -59,12 +59,60 @@ export async function get(c,path,context='Lecture de Craft') {
   }
 }
 function plain(t){return String(t||'').replace(/<[^>]+>/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/^\s*#+\s*|\*\*/g,'').trim()}
-export async function list(c, ids=null){
+function documentId(d){
+ const id=d.id||d.documentId||d.rootBlockId
+ if(!id)throw Error('Identifiant de document manquant.')
+ return id
+}
+function trashLocation(value){
+ return ['trash','corbeille'].includes(String(value?.id||value?.type||value||'').trim().toLowerCase())
+}
+function markedDeleted(d){
+ const path=d.folderPath||d.metadata?.folderPath
+ const first=Array.isArray(path)?path[0]:typeof path==='string'?path.split('/').find(Boolean):null
+ if(trashLocation(first?.name||first))return true
+ return [d,d.metadata].some(m=>m && (
+   m.isTrashed===true||m.isInTrash===true||m.isDeleted===true||
+   trashLocation(m.location)||trashLocation(m.folderId)||trashLocation(m.folder?.id)
+ ))
+}
+
+export async function list(c, ids=null, trashed=new Set()){
  const data=await get(c,'/documents?fetchMetadata=true','Liste des documents')
  if(!Array.isArray(data.items)||data.nextCursor||data.hasMore)throw Error('Liste de documents incomplète.')
- const docs=data.items.filter(d=>d.location!=='trash'&&!d.isTrashed).map(d=>{
-  const id=d.id||d.documentId||d.rootBlockId,m=d.metadata||d
-  if(!id)throw Error('Identifiant de document manquant.')
+ let tree
+ try {tree=await get(c,'/folders','Arborescence des dossiers')}
+ catch(e){
+   // A selected-documents connection does not support location filters.
+   if(![400,403,404,405].includes(e.status))throw e
+ }
+ function items(result){
+   if(!Array.isArray(result.items)||result.nextCursor||result.hasMore)
+     throw Error('Arborescence Craft incomplète.')
+   return result.items
+ }
+ const folders=tree?items(tree):[]
+ const trashFolders=new Set()
+ function collect(nodes,inside=false){
+   for(const node of nodes){
+     const deleted=inside||trashLocation(node.id)||trashLocation(node.location)
+     if(deleted&&node.id)trashFolders.add(node.id)
+     collect(node.folders||node.children||[],deleted)
+   }
+ }
+ collect(folders)
+ if(tree){
+   const result=await get(c,'/documents?location=trash','Corbeille Craft')
+   if(!Array.isArray(result.items)||result.nextCursor||result.hasMore)
+     throw Error('Liste de la corbeille incomplète.')
+   for(const ref of result.items)trashed.add(documentId(ref))
+ }
+ const docs=data.items.filter(d=>{
+   const id=documentId(d)
+   if(markedDeleted(d)||trashFolders.has(d.folderId||d.folder?.id||d.metadata?.folderId))trashed.add(id)
+   return !trashed.has(id)
+ }).map(d=>{
+  const id=documentId(d),m=d.metadata||d
   let source=''
   try{
    const p=new URL(m.clickableLink||d.clickableLink).searchParams,s=p.get('spaceId')
@@ -77,33 +125,22 @@ export async function list(c, ids=null){
   return {id,title,dirs,source,folderId:d.folderId||d.folder?.id||m.folderId,modified:m.lastModifiedAt||d.lastModifiedAt}
  })
  const wanted = docs.filter(d=>ids===null||ids.includes(d.id))
+ if(!tree){
+   Object.defineProperty(docs,'foldersUnavailable',{value:true})
+   return docs
+ }
  if(!wanted.length || wanted.every(d=>d.dirs.length))return docs
- let tree
- try {tree=await get(c,'/folders','Arborescence des dossiers')}
- catch(e){
-   // Connections limited to selected documents can omit the folders endpoint.
-   if([400,403,404,405].includes(e.status)){
-     Object.defineProperty(docs,'foldersUnavailable',{value:true})
-     return docs
-   }
-   throw e
- }
- function items(result){
-   if(!Array.isArray(result.items)||result.nextCursor||result.hasMore)
-     throw Error('Arborescence Craft incomplète.')
-   return result.items
- }
  const paths=new Map()
  function visit(nodes,path=[]){
    for(const node of nodes){
-     if(['unsorted','templates','trash','daily_notes'].includes(node.id))continue
+     if(trashFolders.has(node.id)||['unsorted','templates','daily_notes'].includes(node.id))continue
      if(!node.id||!node.name)throw Error('Dossier Craft illisible.')
      const next=[...path,node.name]
      paths.set(node.id,next)
      visit(node.folders||node.children||[],next)
    }
  }
- visit(items(tree))
+ visit(folders)
  const unresolved=new Map()
  for(const d of wanted){
    if(paths.has(d.folderId))d.dirs=paths.get(d.folderId)

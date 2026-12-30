@@ -16,10 +16,22 @@ async function handle(msg){
   const {config,docs:old=[],rows:before=[]}=await db.get(['config','docs','rows'])
   const c=msg.type==='save'?{...credentials(msg),ids:msg.ids,native:msg.native}:config
   if(!c)return {}
-  const docs=await list(c,c.ids),rows=[]
+  const trashed=new Set()
+  const docs=await list(c,c.ids,trashed),rows=[]
   const selected=docs.filter(d=>c.ids===null||c.ids.includes(d.id))
   if(msg.type==='save'&&c.ids!==null&&selected.length!==c.ids.length)throw Error('Document indisponible. Rechargez la liste et validez la sélection.')
-  if(!selected.length)throw Error('Aucun document accessible.')
+  if(!selected.length){
+   // Only clear a previously populated index when all source IDs are confirmed in Trash.
+   const previous=new Set([...old.filter(d=>d.indexed).map(d=>d.id),...before.map(r=>r.doc)])
+   if(!previous.size&&msg.type!=='save'&&trashed.size&&
+      (c.ids===null||c.ids.every(id=>trashed.has(id)))){
+    await db.set({docs,problem:'',time:Date.now()})
+    await chrome.action.setBadgeText({text:''})
+    return {count:0}
+   }
+   if(msg.type==='save'||!previous.size||![...previous].every(id=>trashed.has(id)))
+    throw Error('Aucun document accessible.')
+  }
   const prior=new Map(config?.base===c.base?before.map(r=>[r.url,r.date]):[])
   let i=0
   for(const d of selected){

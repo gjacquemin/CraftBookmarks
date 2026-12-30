@@ -2,7 +2,7 @@
 
 Craft Bookmarks permet de retrouver les liens de ses documents Craft depuis la barre d’adresse de Chrome et de les synchroniser avec ses favoris.
 
-**Version 1.1.1** · Chrome 120 ou plus récent · Manifest V3 · Interface en français
+**Version 1.1.2** · Chrome 120 ou plus récent · Manifest V3 · Interface en français
 
 ## Rechercher un lien
 
@@ -46,6 +46,12 @@ https://connect.craft.do/links/<identifiant>/api/v1
 
 L’extension vérifie les modifications toutes les cinq minutes environ lorsque Chrome est ouvert. Cliquez sur **↻** pour forcer une relecture. En cas d’erreur réseau, les derniers liens enregistrés restent consultables.
 
+### Corbeille
+
+Les documents dans la corbeille sont exclus de la sélection, de la recherche et des favoris à la prochaine synchronisation réussie. Avec une connexion à tout l’espace, l’extension vérifie aussi la liste des identifiants de la corbeille avant de lire les documents. Avec une connexion restreinte sans accès aux dossiers, elle utilise les indications de suppression fournies par Craft.
+
+Un lien partagé avec un document actif reste dans ce dernier. Si tous les documents précédemment indexés sont confirmés dans la corbeille, leurs liens sont retirés. Une lecture incomplète de la corbeille interrompt la mise à jour pour conserver les favoris existants.
+
 ### En cas d’erreur 502
 
 L’extension réessaie uniquement la lecture en échec, jusqu’à trois tentatives au total. Après une erreur 502, 503 ou 504 sur un document, elle demande à nouveau toutes les pages sans leurs métadonnées facultatives. Pour les nouveaux liens sans date, la vue Récents utilise alors la date de détection.
@@ -66,7 +72,7 @@ Pour récupérer les dossiers, utilisez une connexion qui expose leurs chemins o
 - L’extension réutilise le premier dossier « Craft » de la barre et y rassemble le contenu attendu. Les autres dossiers « Craft » de cette barre sont supprimés après nettoyage.
 - Une URL apparaît une seule fois par document. Deux documents qui citent le même site conservent chacun leur favori. Les liens déplacés ou renommés dans Craft sont mis à jour.
 - Les favoris absents de la sélection sont supprimés, y compris les ajouts manuels. Les dossiers vides disparaissent. Les autres emplacements de Chrome restent intacts.
-- Si aucun document n’est accessible, la synchronisation est suspendue. Si des documents accessibles ne contiennent plus aucun lien, le dossier « Craft » reste vide.
+- Si aucun document n’est accessible et que sa suppression ne peut pas être confirmée, la synchronisation est suspendue. Si des documents accessibles ne contiennent plus aucun lien, le dossier « Craft » reste vide.
 - Désactiver la synchronisation conserve les favoris existants. Si Chrome synchronise vos favoris entre appareils, activez cette option sur un seul ordinateur.
 
 ### Récupération des favoris
