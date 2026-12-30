@@ -11,9 +11,13 @@
 <section id="choices" hidden><h2>Documents</h2>
 <label><input type="checkbox" id="all"> Tous les documents accessibles, y compris les futurs</label>
 <div id="items"></div>
-<hr><label><input type="checkbox" id="native"> Créer le dossier « Craft » dans la barre des favoris</label>
-<p>Les favoris créés par l’extension suivent votre sélection et les suppressions dans Craft. Chrome peut les synchroniser avec vos autres appareils. Désactiver cette option laisse la dernière copie en place.</p>
+<hr><label><input type="checkbox" id="native"> Synchroniser le dossier « Craft » de la barre des favoris</label>
+<p>Chaque document regroupe ses liens et ceux de ses sous-pages, sous ses dossiers Craft. Si les dossiers manquent, vérifiez que la connexion API donne accès à l’arborescence.</p>
+<p><strong>Le contenu de « Craft » suit la sélection.</strong> Les dossiers « Craft » en double dans la barre sont réunis. Les favoris absents de la sélection, même ajoutés à la main, sont retirés. Déplacez vos autres favoris hors de « Craft ». Chrome peut répercuter ces modifications sur vos appareils.</p>
 <button id="save">Enregistrer et synchroniser</button></section>
 <div id="status" role="status"></div>
+<section id="backups" hidden><h2>Sauvegardes des favoris</h2>
+<p>Ces copies locales précèdent le nettoyage. Pour récupérer des liens, téléchargez la copie, désactivez la synchronisation des favoris Craft puis importez le fichier HTML dans le gestionnaire de favoris de Chrome.</p>
+<div id="exports"></div></section>
 <footer><span>Actualisation toutes les 5 minutes</span><button class="light" id="reset">Déconnecter</button></footer>
 </main><script type="module" src="options.js"></script></body></html>

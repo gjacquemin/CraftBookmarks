@@ -18,14 +18,14 @@ export async function get(c,path){
  try{
   r=await fetch(c.base+path,{headers:{Accept:'application/json',...(c.key?{Authorization:'Bearer '+c.key}:{})},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(22000)})
  }catch{throw Error('Craft est inaccessible. Vérifiez la connexion et l’URL.')}
- if(!r.ok)throw Error(({401:'Clé API absente ou incorrecte.',403:'Accès refusé par Craft.',404:'Connexion ou document introuvable.',429:'Limite Craft atteinte. Réessayez dans quelques minutes.'})[r.status]||'Erreur Craft '+r.status)
+ if(!r.ok)throw Object.assign(Error(({401:'Clé API absente ou incorrecte.',403:'Accès refusé par Craft.',404:'Connexion ou document introuvable.',429:'Limite Craft atteinte. Réessayez dans quelques minutes.'})[r.status]||'Erreur Craft '+r.status),{status:r.status})
  try{return await r.json()}catch{throw Error('Réponse Craft illisible.')}
 }
 function plain(t){return String(t||'').replace(/<[^>]+>/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/^\s*#+\s*|\*\*/g,'').trim()}
-export async function list(c){
+export async function list(c, ids=null){
  const data=await get(c,'/documents?fetchMetadata=true')
- if(!Array.isArray(data.items)||data.nextCursor)throw Error('Liste de documents incomplète.')
- return data.items.filter(d=>d.location!=='trash'&&!d.isTrashed).map(d=>{
+ if(!Array.isArray(data.items)||data.nextCursor||data.hasMore)throw Error('Liste de documents incomplète.')
+ const docs=data.items.filter(d=>d.location!=='trash'&&!d.isTrashed).map(d=>{
   const id=d.id||d.documentId||d.rootBlockId,m=d.metadata||d
   if(!id)throw Error('Identifiant de document manquant.')
   let source=''
@@ -36,12 +36,58 @@ export async function list(c){
   const folder=d.folderPath||d.path
   const dirs=(Array.isArray(folder)?folder:typeof folder==='string'?folder.split('/'):[]).map(x=>typeof x==='string'?x:x.name).filter(Boolean)
   const title=plain(d.title?.markdown||d.title||d.name)||'Sans titre'
-  if(dirs.at(-1)===title)dirs.pop()
-  return {id,title,dirs,source,modified:m.lastModifiedAt||d.lastModifiedAt}
+  if(!d.folderPath&&dirs.at(-1)===title)dirs.pop()
+  return {id,title,dirs,source,folderId:d.folderId||d.folder?.id||m.folderId,modified:m.lastModifiedAt||d.lastModifiedAt}
  })
+ const wanted = docs.filter(d=>ids===null||ids.includes(d.id))
+ if(!wanted.length)return docs
+ let tree
+ try {tree=await get(c,'/folders')}
+ catch(e){
+   // Connections limited to selected documents can omit the folders endpoint.
+   if([400,403,404,405].includes(e.status)){
+     Object.defineProperty(docs,'foldersUnavailable',{value:true})
+     return docs
+   }
+   throw e
+ }
+ function items(result){
+   if(!Array.isArray(result.items)||result.nextCursor||result.hasMore)
+     throw Error('Arborescence Craft incomplète.')
+   return result.items
+ }
+ const paths=new Map()
+ function visit(nodes,path=[]){
+   for(const node of nodes){
+     if(['unsorted','templates','trash','daily_notes'].includes(node.id))continue
+     if(!node.id||!node.name)throw Error('Dossier Craft illisible.')
+     const next=[...path,node.name]
+     paths.set(node.id,next)
+     visit(node.folders||node.children||[],next)
+   }
+ }
+ visit(items(tree))
+ const unresolved=new Map()
+ for(const d of wanted){
+   if(paths.has(d.folderId))d.dirs=paths.get(d.folderId)
+   else if(!d.dirs.length&&!d.folderId)unresolved.set(d.id,d)
+ }
+ // A filtered document list also contains descendants. Start with the deepest.
+ for(const [id,path] of [...paths].sort((a,b)=>b[1].length-a[1].length)){
+   if(!unresolved.size)break
+   await new Promise(resolve=>setTimeout(resolve,680))
+   for(const ref of items(await get(c,'/documents?folderId='+encodeURIComponent(id)))){
+     const key=ref.id||ref.documentId||ref.rootBlockId
+     if(!key)throw Error('Document Craft sans identifiant.')
+     const d=unresolved.get(key)
+     if(d){d.dirs=path;unresolved.delete(key)}
+   }
+ }
+ return docs
+
 }
 export function extract(root,doc){
- if(!root?.type&&!Array.isArray(root?.content)&&!Array.isArray(root))throw Error('Structure de document inconnue.')
+ if(root?.nextCursor||root?.hasMore||(!Array.isArray(root?.content)&&!Array.isArray(root)&&!Array.isArray(root?.children)))throw Error('Structure de document inconnue.')
  const out=new Map()
  function walk(b,path,date){
   if(Array.isArray(b)){for(const child of b)walk(child,path,date);return}

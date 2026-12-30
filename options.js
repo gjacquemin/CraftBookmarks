@@ -1,4 +1,5 @@
 import {credentials} from './core.js'
+import {exportHTML} from './sync.js'
 const $=s=>document.getElementById(s)
 let {config:c,docs=[],problem}=await chrome.storage.local.get(['config','docs','problem'])
 function render(a,ids){
@@ -27,7 +28,7 @@ async function run(type){
   if(type!=='reset'){base=credentials({base,key}).base;$('base').value=base}
   if(type==='save'){
    if(ids&&!ids.length)throw Error('Sélectionnez au moins un document.')
-   if(native&&!await chrome.permissions.request({permissions:['bookmarks']}))throw Error('Autorisation refusée. Décochez la création de favoris pour continuer.')
+   if(native&&!await chrome.permissions.request({permissions:['bookmarks']}))throw Error('Autorisation refusée. Décochez la synchronisation des favoris pour continuer.')
    $('status').textContent='Lecture des liens en cours…'
   }
   const r=await chrome.runtime.sendMessage({type,base,key,native,ids})
@@ -40,13 +41,14 @@ async function run(type){
   }else{
    c={base,ids};$('reset').hidden=false
    $('status').textContent='Synchronisation terminée · '+r.count+' lien(s) unique(s). Tapez craft puis Tab dans Chrome.'
+   if(native&&!r.folders)$('status').textContent+=' Aucun dossier parent transmis par Craft. Vérifiez la portée de la connexion API.'
   }
  }catch(e){$('status').textContent=e.message}
  finally{controls.forEach(b=>b.disabled=false)}
 }
 $('load').onclick=()=>run('list')
 $('save').onclick=()=>run('save')
-$('reset').onclick=()=>{if(confirm('Effacer la connexion et l’index local ? Les favoris Chrome existants seront conservés.'))run('reset')}
+$('reset').onclick=()=>{if(confirm('Effacer la connexion et supprimer l’index et les sauvegardes locales ? Les favoris Chrome existants seront conservés.'))run('reset')}
 
 $('show').onclick=()=>{
  const visible=$('key').type==='password'
@@ -54,3 +56,29 @@ $('show').onclick=()=>{
  $('show').textContent=visible?'Masquer':'Afficher'
  $('show').setAttribute('aria-pressed',String(visible))
 }
+
+async function backups(){
+ const values=await chrome.storage.local.get(['initialBackup','lastBackup'])
+ $('exports').replaceChildren()
+ for(const key of ['initialBackup','lastBackup']){
+  const data=values[key]
+  if(!data)continue
+  const p=document.createElement('p'),a=document.createElement('a')
+  a.href='#'
+  a.textContent=(key==='initialBackup'?'Première sauvegarde':'Dernière sauvegarde')+' · '+new Date(data.date).toLocaleString('fr-FR')
+  a.onclick=e=>{
+   e.preventDefault()
+   const link=document.createElement('a')
+   link.download='Craft-'+data.date+'.html'
+   link.href=URL.createObjectURL(new Blob([exportHTML(data)],{type:'text/html'}))
+   link.click()
+   setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  }
+  p.append(a);$('exports').append(p)
+ }
+ $('backups').hidden=!$('exports').children.length
+}
+chrome.storage.onChanged.addListener(changes=>{
+ if(changes.initialBackup||changes.lastBackup)backups()
+})
+backups()

@@ -2,7 +2,7 @@
 
 Craft Bookmarks permet de retrouver les liens de ses documents Craft depuis la barre d’adresse de Chrome et de les synchroniser avec ses favoris.
 
-**Version 1.0.1** · Chrome 120 ou plus récent · Manifest V3 · Interface en français
+**Version 1.1.0** · Chrome 120 ou plus récent · Manifest V3 · Interface en français
 
 ## Rechercher un lien
 
@@ -29,7 +29,7 @@ L’extension fonctionne directement à partir des sources, sans compilation ni 
 1. Dans Craft, ouvrez **Connexions** et créez une connexion API pour les documents à consulter. Consultez le [guide de configuration de Craft](https://support.craft.do/en/integrate/api/setup-guides) si nécessaire.
 2. Dans les réglages de l’extension, collez l’URL fournie par Craft et, si la connexion l’exige, la clé API dans le champ dédié.
 3. Cliquez sur **Charger les documents**. Sélectionnez les documents à indexer ou cochez **Tous les documents accessibles** pour inclure aussi les futurs ajouts à cette connexion.
-4. Si vous souhaitez retrouver les liens dans la barre des favoris, cochez **Créer le dossier « Craft »**.
+4. Si vous souhaitez retrouver les liens dans la barre des favoris, cochez **Synchroniser le dossier « Craft »**.
 5. Cliquez sur **Enregistrer et synchroniser**. Chrome demande l’accès aux favoris si vous avez activé cette option.
 
 Les deux formats d’URL suivants sont acceptés. Conservez celui fourni par Craft.
@@ -46,12 +46,26 @@ https://connect.craft.do/links/<identifiant>/api/v1
 
 L’extension vérifie les modifications toutes les cinq minutes environ lorsque Chrome est ouvert. Cliquez sur **↻** pour forcer une relecture. En cas d’erreur réseau, les derniers liens enregistrés restent consultables.
 
-La synchronisation des favoris va **de Craft vers Chrome**. Les modifications faites dans Chrome ne sont jamais envoyées à Craft.
+### Arborescence des favoris
 
-- Retirer un lien dans Craft ou désélectionner un document supprime les favoris correspondants gérés par l’extension lors de la prochaine synchronisation réussie.
-- Renommer ou déplacer un favori manuellement peut entraîner la création d’une deuxième copie.
-- Désactiver l’option ou déconnecter Craft laisse les favoris existants en place.
-- Si Chrome synchronise vos favoris entre plusieurs ordinateurs, activez cette option sur un seul appareil pour éviter les doublons.
+La synchronisation va **de Craft vers Chrome**. Par exemple, un lien situé dans une sous-page du document « Capteurs » se retrouve dans **Craft → Projets → Électronique → Capteurs**. Les dossiers et sous-dossiers de Craft sont conservés. Les sous-pages restent consultables dans la recherche et leurs liens sont regroupés directement dans le dossier du document.
+
+Pour récupérer les dossiers, utilisez une connexion qui expose leurs chemins ou autorise la lecture de [l’arborescence de l’espace](https://connect.craft.do/api-docs/space/). Une connexion limitée à certains documents peut masquer leurs dossiers. Dans ce cas, les documents sans chemin apparaissent directement sous « Craft ». Une connexion à tout l’espace donne accès à davantage de données. Vérifiez la portée avant de la choisir.
+
+### Mise à jour depuis la version 1.0.1
+
+> [!WARNING]
+> Si la synchronisation est déjà activée, déplacez vos favoris personnels hors des dossiers « Craft » de la barre avant la mise à jour. Chrome peut répercuter les suppressions sur vos autres appareils.
+
+- L’extension réutilise le premier dossier « Craft » de la barre et y rassemble le contenu attendu. Les autres dossiers « Craft » de cette barre sont supprimés après nettoyage.
+- Une URL apparaît une seule fois par document. Deux documents qui citent le même site conservent chacun leur favori. Les liens déplacés ou renommés dans Craft sont mis à jour.
+- Les favoris absents de la sélection sont supprimés, y compris les ajouts manuels. Les dossiers vides disparaissent. Les autres emplacements de Chrome restent intacts.
+- Si aucun document n’est accessible, la synchronisation est suspendue. Si des documents accessibles ne contiennent plus aucun lien, le dossier « Craft » reste vide.
+- Désactiver la synchronisation conserve les favoris existants. Si Chrome synchronise vos favoris entre appareils, activez cette option sur un seul ordinateur.
+
+### Récupération des favoris
+
+Les réglages proposent la première et la dernière sauvegarde locale avant déplacement, renommage ou suppression de favoris existants. Téléchargez le fichier HTML avant de déconnecter Craft. Pour restaurer les liens, désactivez la synchronisation dans l’extension et importez le fichier via le gestionnaire de favoris Chrome. Déplacez les liens personnels récupérés hors de « Craft » avant de réactiver la synchronisation.
 
 ## Autorisations et données locales
 
@@ -65,7 +79,7 @@ La synchronisation des favoris va **de Craft vers Chrome**. Les modifications fa
 
 L’extension effectue uniquement des requêtes GET vers l’API Craft. Les recherches sont locales. L’URL de connexion, la clé éventuelle et l’index sont enregistrés sans chiffrement supplémentaire dans le profil Chrome. Les favoris suivent les paramètres de synchronisation de Chrome.
 
-**Déconnecter** efface la configuration et l’index. L’extension conserve les références aux favoris qu’elle a créés, dont les titres et les URL, pour les reconnaître après reconnexion. Pour révoquer l’accès, supprimez également la connexion dans Craft.
+**Déconnecter** efface la configuration, l’index et les sauvegardes locales. Celles-ci contiennent les titres et les URL des favoris. Pour révoquer l’accès, supprimez également la connexion dans Craft.
 
 ## Limites et dépannage
 
@@ -78,6 +92,7 @@ L’extension effectue uniquement des requêtes GET vers l’API Craft. Les rech
 | Fichiers | Rôle |
 | --- | --- |
 | [core.js](core.js) | Accès à l’API, extraction des liens, recherche et détection des doublons |
+| [sync.js](sync.js) | Réconciliation des favoris et export des sauvegardes |
 | [worker.js](worker.js) | Actualisation, gestion des favoris et suggestions dans la barre d’adresse |
 | [popup.html](popup.html) et [popup.js](popup.js) | Fenêtre de recherche |
 | [options.html](options.html) et [options.js](options.js) | Configuration de la connexion et sélection des documents |
@@ -86,3 +101,5 @@ L’extension effectue uniquement des requêtes GET vers l’API Craft. Les rech
 Après une modification, ouvrez `chrome://extensions`, cliquez sur **Actualiser** sur la fiche de Craft Bookmarks, puis rouvrez la fenêtre de recherche ou les réglages.
 
 Projet indépendant, sans affiliation avec Craft ou Google.
+
+Les tests utilisent des données fictives et se lancent avec `node --test tests/*.mjs` sous Node.js 24.

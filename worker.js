@@ -1,45 +1,6 @@
+import {mirror,documentRows} from './sync.js'
 import {credentials,get,list,extract,search,unique} from './core.js'
 const db=chrome.storage.local
-async function mirror(rows){
- const api=chrome.bookmarks
- if(!api)throw Error('Autorisez l’accès aux favoris dans les réglages.')
- const {owned=[]}=await db.get('owned')
- const nodes=new Map()
- function scan(n){nodes.set(n.id,n);n.children?.forEach(scan)}
- const [tree]=await api.getTree()
- scan(tree)
- const bar=tree.children.find(n=>n.folderType==='bookmarks-bar')||tree.children.find(n=>n.id==='1')
- if(!bar)throw Error('Barre des favoris introuvable.')
- const old=new Map(owned.map(x=>[x.key,x])),keep=new Map()
- function same(a,b){return a&&b&&a.parentId===b.parentId&&a.url===b.url&&a.title===b.title}
- async function ensure(key,parentId,title,url){
-  if(keep.has(key))return keep.get(key).id
-  const prev=old.get(key),node=nodes.get(prev?.id)
-  let result
-  if(same(prev,node)&&node.parentId===parentId){
-   result=node.title===title?node:await api.update(node.id,{title})
-  }else result=await api.create({parentId,title,...(url?{url}:{})})
-  const entry={key,id:result.id,title:result.title,parentId,url:result.url}
-  keep.set(key,entry)
-  return entry.id
- }
- try{
-  const root=await ensure('root',bar.id,'Craft')
-  for(const r of rows){
-   let parent=root
-   for(let i=1;i<=r.path.length;i++)
-    parent=await ensure(JSON.stringify(r.path.slice(0,i)),parent,r.path[i-1])
-   await ensure(JSON.stringify([r.path,r.url]),parent,r.title,r.url)
-  }
-  for(const x of [...owned].reverse()){
-   if(keep.get(x.key)?.id===x.id||!same(x,nodes.get(x.id)))continue
-   const [now]=await api.get(x.id)
-   if(same(x,now)&&(x.url||!(await api.getChildren(x.id)).length))await api.remove(x.id)
-  }
- }finally{
-  await db.set({owned:[...keep.values(),...owned.filter(x=>!keep.has(x.key)&&nodes.has(x.id)&&!nodes.get(x.id).url&&nodes.get(x.id).children?.length)]})
- }
-}
 async function schedule(){
  if(!await chrome.alarms.get('refresh'))await chrome.alarms.create('refresh',{periodInMinutes:5})
 }
@@ -50,14 +11,14 @@ async function handle(msg){
  if(busy)throw Error('Actualisation déjà en cours.')
  busy=true
  try{
-  if(msg.type==='reset'){await db.remove(['config','rows','docs','time','problem']);await chrome.action.setBadgeText({text:''});return {}}
+  if(msg.type==='reset'){await db.remove(['config','rows','docs','time','problem','owned','initialBackup','lastBackup']);await chrome.action.setBadgeText({text:''});return {}}
   if(msg.type==='list')return {docs:await list(credentials(msg))}
   const {config,docs:old=[],rows:before=[]}=await db.get(['config','docs','rows'])
   const c=msg.type==='save'?{...credentials(msg),ids:msg.ids,native:msg.native}:config
   if(!c)return {}
-  const docs=await list(c),rows=[]
+  const docs=await list(c,c.ids),rows=[]
   const selected=docs.filter(d=>c.ids===null||c.ids.includes(d.id))
-  if(c.ids!==null&&selected.length!==c.ids.length)throw Error('Document indisponible. Rechargez la liste et validez la sélection.')
+  if(msg.type==='save'&&c.ids!==null&&selected.length!==c.ids.length)throw Error('Document indisponible. Rechargez la liste et validez la sélection.')
   if(!selected.length)throw Error('Aucun document accessible.')
   const prior=new Map(config?.base===c.base?before.map(r=>[r.url,r.date]):[])
   let i=0
@@ -72,10 +33,16 @@ async function handle(msg){
    d.indexed=true
   }
   rows.sort((a,b)=>b.date-a.date)
-  if(c.native)await mirror(rows)
+  if(c.native){
+   if(msg.type!=='save' && old.some(d=>d.indexed&&d.dirs?.length) &&
+      !selected.some(d=>d.dirs.length) && docs.foldersUnavailable)
+    throw Error('Accès aux dossiers perdu. Vérifiez la connexion Craft avant de valider la sélection.')
+   await mirror(documentRows(rows,selected))
+   await db.remove('owned')
+  }
   await db.set({config:c,docs,rows,time:Date.now(),problem:''})
   await chrome.action.setBadgeText({text:''})
-  return {count:unique(rows).length}
+  return {count:unique(rows).length,folders:selected.some(d=>d.dirs.length)}
  }catch(e){
   if(['auto','sync'].includes(msg.type)){
    await db.set({problem:e.message});await chrome.action.setBadgeText({text:'!'})
