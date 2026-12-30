@@ -13,17 +13,54 @@ export function credentials({base,key=''}){
    throw Error('Chemin non reconnu. Formats acceptés : /link/…/api/v1 et /links/…/api/v1.')
  return {base:url.origin+path,key:key.trim().replace(/^Bearer\s+/i,'')}
 }
-export async function get(c,path){
- let r
- try{
-  r=await fetch(c.base+path,{headers:{Accept:'application/json',...(c.key?{Authorization:'Bearer '+c.key}:{})},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(22000)})
- }catch{throw Error('Craft est inaccessible. Vérifiez la connexion et l’URL.')}
- if(!r.ok)throw Object.assign(Error(({401:'Clé API absente ou incorrecte.',403:'Accès refusé par Craft.',404:'Connexion ou document introuvable.',429:'Limite Craft atteinte. Réessayez dans quelques minutes.'})[r.status]||'Erreur Craft '+r.status),{status:r.status})
- try{return await r.json()}catch{throw Error('Réponse Craft illisible.')}
+const transient = new Set([408,429,500,502,503,504])
+const errors = {
+  401:'Clé API absente ou incorrecte.',
+  403:'Accès refusé par Craft.',
+  404:'Connexion ou document introuvable.',
+  429:'Limite Craft atteinte. Réessayez dans quelques minutes.'
+}
+
+function waitTime(header, attempt) {
+  const minimum = 1000 * (3 ** attempt) + Math.floor(Math.random()*500)
+  if (!header) return minimum
+  const ms = /^\d+$/.test(header) ? Number(header)*1000 : Date.parse(header)-Date.now()
+  return Number.isNaN(ms) ? minimum : Math.max(ms,minimum)
+}
+
+export async function get(c,path,context='Lecture de Craft') {
+  const headers={Accept:'application/json',...(c.key?{Authorization:'Bearer '+c.key}:{})}
+  let request=path
+  for(let attempt=0;attempt<3;attempt++){
+    let response,reason
+    try {
+      response=await fetch(c.base+request,{
+        headers, credentials:'omit', cache:'no-store', redirect:'error',
+        signal:AbortSignal.timeout(22000)
+      })
+      if(response.ok)return await response.json()
+      reason=errors[response.status] || 'Erreur Craft '+response.status+'.'
+      await response.body?.cancel().catch(()=>{})
+    } catch(e) {
+      reason=e.name==='TimeoutError'?'Délai de réponse dépassé.':
+        response?.ok?'Réponse Craft illisible.':'Craft est inaccessible.'
+    }
+    const status=response?.status
+    const delay=waitTime(response?.headers?.get('Retry-After'),attempt)
+    // A long wait may outlive the extension worker. Leave it to the next sync.
+    if(attempt===2 || delay>20000 || (status && !response.ok && !transient.has(status))){
+      const suffix=attempt?' ('+(attempt+1)+' tentatives)':''
+      throw Object.assign(Error(context+suffix+' — '+reason),{status,attempts:attempt+1})
+    }
+    // Block metadata supplies dates only. Keep the entire page hierarchy.
+    if([502,503,504].includes(status) && path.startsWith('/blocks?'))
+      request=path.replace('&fetchMetadata=true','&fetchMetadata=false')
+    await new Promise(resolve=>setTimeout(resolve,delay))
+  }
 }
 function plain(t){return String(t||'').replace(/<[^>]+>/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/^\s*#+\s*|\*\*/g,'').trim()}
 export async function list(c, ids=null){
- const data=await get(c,'/documents?fetchMetadata=true')
+ const data=await get(c,'/documents?fetchMetadata=true','Liste des documents')
  if(!Array.isArray(data.items)||data.nextCursor||data.hasMore)throw Error('Liste de documents incomplète.')
  const docs=data.items.filter(d=>d.location!=='trash'&&!d.isTrashed).map(d=>{
   const id=d.id||d.documentId||d.rootBlockId,m=d.metadata||d
@@ -40,9 +77,9 @@ export async function list(c, ids=null){
   return {id,title,dirs,source,folderId:d.folderId||d.folder?.id||m.folderId,modified:m.lastModifiedAt||d.lastModifiedAt}
  })
  const wanted = docs.filter(d=>ids===null||ids.includes(d.id))
- if(!wanted.length)return docs
+ if(!wanted.length || wanted.every(d=>d.dirs.length))return docs
  let tree
- try {tree=await get(c,'/folders')}
+ try {tree=await get(c,'/folders','Arborescence des dossiers')}
  catch(e){
    // Connections limited to selected documents can omit the folders endpoint.
    if([400,403,404,405].includes(e.status)){
@@ -76,7 +113,7 @@ export async function list(c, ids=null){
  for(const [id,path] of [...paths].sort((a,b)=>b[1].length-a[1].length)){
    if(!unresolved.size)break
    await new Promise(resolve=>setTimeout(resolve,680))
-   for(const ref of items(await get(c,'/documents?folderId='+encodeURIComponent(id)))){
+   for(const ref of items(await get(c,'/documents?folderId='+encodeURIComponent(id),'Dossier « '+path.join(' › ')+' »'))){
      const key=ref.id||ref.documentId||ref.rootBlockId
      if(!key)throw Error('Document Craft sans identifiant.')
      const d=unresolved.get(key)

@@ -2,7 +2,7 @@
 
 Craft Bookmarks permet de retrouver les liens de ses documents Craft depuis la barre d’adresse de Chrome et de les synchroniser avec ses favoris.
 
-**Version 1.1.0** · Chrome 120 ou plus récent · Manifest V3 · Interface en français
+**Version 1.1.1** · Chrome 120 ou plus récent · Manifest V3 · Interface en français
 
 ## Rechercher un lien
 
@@ -45,6 +45,12 @@ https://connect.craft.do/links/<identifiant>/api/v1
 ## Synchronisation
 
 L’extension vérifie les modifications toutes les cinq minutes environ lorsque Chrome est ouvert. Cliquez sur **↻** pour forcer une relecture. En cas d’erreur réseau, les derniers liens enregistrés restent consultables.
+
+### En cas d’erreur 502
+
+L’extension réessaie uniquement la lecture en échec, jusqu’à trois tentatives au total. Après une erreur 502, 503 ou 504 sur un document, elle demande à nouveau toutes les pages sans leurs métadonnées facultatives. Pour les nouveaux liens sans date, la vue Récents utilise alors la date de détection.
+
+Si la lecture échoue encore, le message indique l’étape concernée. L’index précédent et les favoris restent en place. Le bouton ↻ permet de réessayer manuellement. La vérification automatique se poursuit toutes les cinq minutes pour la connexion enregistrée.
 
 ### Arborescence des favoris
 

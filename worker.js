@@ -23,11 +23,11 @@ async function handle(msg){
   const prior=new Map(config?.base===c.base?before.map(r=>[r.url,r.date]):[])
   let i=0
   for(const d of selected){
-   if(msg.type==='auto'&&d.modified&&old.some(x=>x.indexed&&JSON.stringify({...x,indexed:undefined})===JSON.stringify(d))){
+   if(msg.type==='auto'&&d.modified&&old.some(x=>x.indexed&&x.id===d.id&&x.modified===d.modified&&x.title===d.title&&x.source===d.source&&JSON.stringify(x.dirs)===JSON.stringify(d.dirs))){
     rows.push(...before.filter(r=>r.doc===d.id))
    }else{
     if(i++>0)await new Promise(resolve=>setTimeout(resolve,680))
-    const b=await get(c,'/blocks?id='+encodeURIComponent(d.id)+'&maxDepth=-1&fetchMetadata=true')
+    const b=await get(c,'/blocks?id='+encodeURIComponent(d.id)+'&maxDepth=-1&fetchMetadata=true','Document « '+d.title+' »')
     for(const r of extract(b,d)){r.date=prior.get(r.url)||r.date||Date.now();rows.push(r)}
    }
    d.indexed=true
